@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1e5e2d">
+<title>Touche — Suivi des lancers</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Touche">
+<style>
+  :root {
+    --green-dark: #1e5e2d;
+    --green: #2e7d32;
+    --green-light: #4caf50;
+    --green-pale: #e8f5e9;
+    --white: #ffffff;
+    --grey: #6b7a70;
+    --grey-light: #cfd8d2;
+    --red: #c62828;
+    --bg: #f4f8f5;
+    --text: #1b2b20;
+    --radius: 14px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.12);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100%;
+    overscroll-behavior-y: contain;
+  }
+
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .screen {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    padding: 16px;
+    animation: fadein 0.15s ease-out;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadein {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  header.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  header.topbar h1 {
+    font-size: 1.3rem;
+    margin: 0;
+    color: var(--green-dark);
+  }
+
+  .btn-back {
+    background: none;
+    border: none;
+    font-size: 1rem;
+    color: var(--green-dark);
+    padding: 8px;
+    cursor: pointer;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    transition: transform 0.05s ease-out, opacity 0.1s;
+  }
+  .btn:active { transform: scale(0.97); opacity: 0.9; }
+
+  .btn-primary { background: var(--green); color: var(--white); }
+  .btn-secondary { background: var(--white); color: var(--green-dark); border: 2px solid var(--green); }
+  .btn-danger { background: var(--white); color: var(--red); border: 2px solid var(--red); }
+
+  .home-summary {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+  }
+  .home-summary h2 {
+    font-size: 0.95rem;
+    color: var(--grey);
+    margin: 0 0 8px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .home-summary .big-stat {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--green-dark);
+  }
+  .home-summary .sub {
+    color: var(--grey);
+    font-size: 0.9rem;
+    margin-top: 4px;
+  }
+
+  .home-actions { margin-top: auto; }
+
+  /* Session screen */
+  .session-counter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--green-pale);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+    color: var(--green-dark);
+    font-weight: 600;
+  }
+
+  .step-label {
+    text-align: center;
+    color: var(--grey);
+    font-size: 1rem;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  .distance-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .distance-btn {
+    aspect-ratio: 1.4;
+    background: var(--white);
+    border: 2px solid var(--green);
+    border-radius: var(--radius);
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--green-dark);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .distance-btn:active { background: var(--green-pale); transform: scale(0.96); }
+  .distance-btn.full-row { grid-column: 1 / -1; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    flex: 1;
+  }
+  .result-btn {
+    border-radius: var(--radius);
+    font-size: 1.4rem;
+    font-weight: 700;
+    border: none;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    min-height: 160px;
+  }
+  .result-success { background: var(--green); color: var(--white); }
+  .result-fail { background: var(--white); color: var(--red); border: 2px solid var(--red); }
+
+  .selected-distance-tag {
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--green-dark);
+    margin-bottom: 16px;
+    background: var(--green-pale);
+    border-radius: var(--radius);
+    padding: 10px;
+  }
+
+  .end-session-bar { margin-top: 20px; }
+
+  /* Weather screen */
+  .weather-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .weather-btn {
+    padding: 20px;
+    font-size: 1.2rem;
+    font-weight: 600;
+    border-radius: var(--radius);
+    border: 2px solid var(--green);
+    background: var(--white);
+    color: var(--green-dark);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+
+  /* Recap screen */
+  .recap-card {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .recap-card .pct {
+    font-size: 2.8rem;
+    font-weight: 800;
+    color: var(--green-dark);
+  }
+  .recap-list {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .recap-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--grey-light);
+    font-size: 0.95rem;
+  }
+  .recap-row:last-child { border-bottom: none; }
+
+  /* History screen */
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 16px;
+  }
+  .filter-chip {
+    flex: 0 0 auto;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 2px solid var(--green);
+    background: var(--white);
+    color: var(--green-dark);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .filter-chip.active { background: var(--green); color: var(--white); }
+
+  .history-global {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .history-global .pct { font-size: 2rem; font-weight: 800; color: var(--green-dark); }
+  .history-global .sub { color: var(--grey); font-size: 0.85rem; }
+
+  #chart-container {
+    background: var(--white);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 10px;
+    margin-bottom: 16px;
+  }
+  #chart-canvas { width: 100%; display: block; }
+
+  .session-list { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .session-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--grey-light);
+    cursor: pointer;
+  }
+  .session-item:last-child { border-bottom: none; }
+  .session-item:active { background: var(--green-pale); }
+  .session-item .date { font-weight: 600; font-size: 0.95rem; }
+  .session-item .meta { color: var(--grey); font-size: 0.82rem; margin-top: 2px; }
+  .session-item .pct-tag {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--green-dark);
+  }
+
+  .empty-state {
+    text-align: center;
+    color: var(--grey);
+    padding: 40px 20px;
+  }
+
+  /* Detail screen */
+  .detail-group { margin-bottom: 16px; }
+  .detail-group h3 {
+    font-size: 0.9rem;
+    color: var(--grey);
+    margin: 0 0 8px 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .throw-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .throw-chip {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .throw-chip.success { background: var(--green-pale); color: var(--green-dark); }
+  .throw-chip.fail { background: #fdecea; color: var(--red); }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Écran Accueil -->
+  <section id="screen-home" class="screen active">
+    <header class="topbar">
+      <h1>🏉 Touche</h1>
+    </header>
+
+    <div id="home-summary-container"></div>
+
+    <div class="home-actions">
+      <button class="btn btn-primary" onclick="startSession()">Nouvelle séance</button>
+      <button class="btn btn-secondary" onclick="goHistory()">Historique</button>
+    </div>
+  </section>
+
+  <!-- Écran Séance en cours -->
+  <section id="screen-session" class="screen">
+    <header class="topbar">
+      <h1>Séance en cours</h1>
+    </header>
+
+    <div class="session-counter">
+      <span id="session-count-label">0 lancer</span>
+      <span id="session-pct-label">—</span>
+    </div>
+
+    <div id="session-step-distance">
+      <div class="step-label">Distance du lancer</div>
+      <div class="distance-grid" id="distance-grid"></div>
+    </div>
+
+    <div id="session-step-result" style="display:none; flex:1; flex-direction:column;">
+      <div class="selected-distance-tag" id="selected-distance-tag"></div>
+      <div class="result-grid">
+        <button class="result-btn result-success" onclick="recordResult(true)">Réussi ✅</button>
+        <button class="result-btn result-fail" onclick="recordResult(false)">Raté ❌</button>
+      </div>
+    </div>
+
+    <div class="end-session-bar">
+      <button class="btn btn-danger" onclick="endSession()">Terminer la séance</button>
+    </div>
+  </section>
+
+  <!-- Écran Météo (fin de séance) -->
+  <section id="screen-weather" class="screen">
+    <header class="topbar">
+      <h1>Météo du jour</h1>
+    </header>
+    <p style="color:var(--grey); margin-top:0;">Quel temps faisait-il pendant cette séance ?</p>
+    <div class="weather-grid">
+      <button class="weather-btn" onclick="finishSession('bonne')">Bonne ☀️</button>
+      <button class="weather-btn" onclick="finishSession('venteuse')">Venteuse 💨</button>
+      <button class="weather-btn" onclick="finishSession('pluvieuse')">Pluvieuse 🌧️</button>
+    </div>
+  </section>
+
+  <!-- Écran Récap séance -->
+  <section id="screen-recap" class="screen">
+    <header class="topbar">
+      <h1>Récap de la séance</h1>
+    </header>
+    <div id="recap-content"></div>
+    <button class="btn btn-primary" style="margin-top:auto;" onclick="goHome()">Retour à l'accueil</button>
+  </section>
+
+  <!-- Écran Historique -->
+  <section id="screen-history" class="screen">
+    <header class="topbar">
+      <button class="btn-back" onclick="goHome()">← Accueil</button>
+      <h1>Historique</h1>
+      <span style="width:40px;"></span>
+    </header>
+
+    <div class="filter-row" id="filter-row"></div>
+
+    <div class="history-global" id="history-global"></div>
+
+    <div id="chart-container">
+      <canvas id="chart-canvas" height="160"></canvas>
+    </div>
+
+    <div id="session-list-container"></div>
+  </section>
+
+  <!-- Écran Détail séance -->
+  <section id="screen-detail" class="screen">
+    <header class="topbar">
+      <button class="btn-back" onclick="goHistory()">← Historique</button>
+      <h1>Détail</h1>
+      <span style="width:40px;"></span>
+    </header>
+    <div id="detail-content"></div>
+  </section>
+
+</div>
+
+<script>
+'use strict';
+
+const STORAGE_KEY = 'touche_sessions';
+const DISTANCES = [5, 8, 10, 12, 15];
+const WEATHER_LABELS = { bonne: 'Bonne ☀️', venteuse: 'Venteuse 💨', pluvieuse: 'Pluvieuse 🌧️' };
+
+// ---------- Stockage ----------
+
+function loadSessions() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    console.error('Erreur lecture localStorage', e);
+    return [];
+  }
+}
+
+function saveSessions(sessions) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+}
+
+function genId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+// ---------- Stats ----------
+
+function computeStats(throws) {
+  const total = throws.length;
+  const success = throws.filter(t => t.success).length;
+  const pct = total > 0 ? Math.round((success / total) * 100) : 0;
+  return { total, success, pct };
+}
+
+function computeStatsByDistance(throws) {
+  const byDist = {};
+  for (const d of DISTANCES) {
+    const ts = throws.filter(t => t.distance === d);
+    if (ts.length > 0) byDist[d] = computeStats(ts);
+  }
+  return byDist;
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+    ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ---------- Navigation ----------
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goHome() {
+  renderHome();
+  showScreen('screen-home');
+}
+
+function goHistory() {
+  showScreen('screen-history');
+  renderHistory();
+}
+
+// ---------- Écran Accueil ----------
+
+function renderHome() {
+  const sessions = loadSessions().sort((a, b) => new Date(b.date) - new Date(a.date));
+  const container = document.getElementById('home-summary-container');
+
+  if (sessions.length === 0) {
+    container.innerHTML = `
+      <div class="home-summary">
+        <h2>Bienvenue</h2>
+        <div class="sub">Aucune séance enregistrée pour l'instant. Lance ta première séance !</div>
+      </div>`;
+    return;
+  }
+
+  const last = sessions[0];
+  const lastStats = computeStats(last.throws);
+
+  const allThrows = sessions.flatMap(s => s.throws);
+  const globalStats = computeStats(allThrows);
+
+  container.innerHTML = `
+    <div class="home-summary">
+      <h2>Dernière séance</h2>
+      <div class="big-stat">${lastStats.pct}%</div>
+      <div class="sub">${formatDate(last.date)} · ${lastStats.total} lancer${lastStats.total > 1 ? 's' : ''} · ${WEATHER_LABELS[last.weather] || ''}</div>
+    </div>
+    <div class="home-summary">
+      <h2>Tendance globale</h2>
+      <div class="big-stat">${globalStats.pct}%</div>
+      <div class="sub">${globalStats.success}/${globalStats.total} sur ${sessions.length} séance${sessions.length > 1 ? 's' : ''}</div>
+    </div>`;
+}
+
+// ---------- Écran Séance en cours ----------
+
+let currentThrows = [];
+let selectedDistance = null;
+
+function startSession() {
+  currentThrows = [];
+  selectedDistance = null;
+  renderDistanceGrid();
+  updateSessionCounter();
+  showStep('distance');
+  showScreen('screen-session');
+}
+
+function renderDistanceGrid() {
+  const grid = document.getElementById('distance-grid');
+  grid.innerHTML = DISTANCES.map(d =>
+    `<button class="distance-btn" onclick="pickDistance(${d})">${d}m</button>`
+  ).join('');
+}
+
+function showStep(step) {
+  document.getElementById('session-step-distance').style.display = step === 'distance' ? 'block' : 'none';
+  document.getElementById('session-step-result').style.display = step === 'result' ? 'flex' : 'none';
+}
+
+function pickDistance(d) {
+  selectedDistance = d;
+  document.getElementById('selected-distance-tag').textContent = `Distance : ${d}m`;
+  showStep('result');
+}
+
+function recordResult(success) {
+  currentThrows.push({ distance: selectedDistance, success });
+  updateSessionCounter();
+  selectedDistance = null;
+  showStep('distance');
+}
+
+function updateSessionCounter() {
+  const stats = computeStats(currentThrows);
+  document.getElementById('session-count-label').textContent =
+    `${stats.total} lancer${stats.total > 1 ? 's' : ''}`;
+  document.getElementById('session-pct-label').textContent =
+    stats.total > 0 ? `${stats.pct}% réussite` : '—';
+}
+
+function endSession() {
+  if (currentThrows.length === 0) {
+    goHome();
+    return;
+  }
+  showScreen('screen-weather');
+}
+
+function finishSession(weather) {
+  const session = {
+    id: genId(),
+    date: new Date().toISOString(),
+    weather,
+    throws: currentThrows
+  };
+  const sessions = loadSessions();
+  sessions.push(session);
+  saveSessions(sessions);
+
+  renderRecap(session);
+  showScreen('screen-recap');
+}
+
+// ---------- Écran Récap ----------
+
+function renderRecap(session) {
+  const stats = computeStats(session.throws);
+  const byDist = computeStatsByDistance(session.throws);
+
+  const rows = Object.keys(byDist).sort((a, b) => a - b).map(d => {
+    const s = byDist[d];
+    return `<div class="recap-row"><span>${d}m</span><span>${s.success}/${s.total} (${s.pct}%)</span></div>`;
+  }).join('');
+
+  document.getElementById('recap-content').innerHTML = `
+    <div class="recap-card">
+      <div class="sub" style="color:var(--grey);">${WEATHER_LABELS[session.weather]} · ${formatDate(session.date)}</div>
+      <div class="pct">${stats.pct}%</div>
+      <div class="sub" style="color:var(--grey);">${stats.success}/${stats.total} lancers réussis</div>
+    </div>
+    <div class="recap-list">${rows || '<div class="recap-row">Aucun détail par distance</div>'}</div>
+  `;
+}
+
+// ---------- Écran Historique ----------
+
+let historyFilter = 'all';
+
+function renderHistory() {
+  renderFilterRow();
+  renderHistoryContent();
+}
+
+function renderFilterRow() {
+  const row = document.getElementById('filter-row');
+  const chips = [{ label: 'Toutes', value: 'all' }, ...DISTANCES.map(d => ({ label: `${d}m`, value: String(d) }))];
+  row.innerHTML = chips.map(c =>
+    `<button class="filter-chip ${historyFilter === c.value ? 'active' : ''}" onclick="setHistoryFilter('${c.value}')">${c.label}</button>`
+  ).join('');
+}
+
+function setHistoryFilter(value) {
+  historyFilter = value;
+  renderFilterRow();
+  renderHistoryContent();
+}
+
+function filteredThrows(session) {
+  if (historyFilter === 'all') return session.throws;
+  const d = Number(historyFilter);
+  return session.throws.filter(t => t.distance === d);
+}
+
+function renderHistoryContent() {
+  const sessions = loadSessions().sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  // Filtrer : ne garder que les séances ayant au moins un lancer à la distance choisie
+  const relevant = sessions
+    .map(s => ({ session: s, throws: filteredThrows(s) }))
+    .filter(x => x.throws.length > 0);
+
+  const globalEl = document.getElementById('history-global');
+  const listEl = document.getElementById('session-list-container');
+
+  if (sessions.length === 0) {
+    globalEl.innerHTML = `<div class="sub">Aucune séance enregistrée</div>`;
+    listEl.innerHTML = `<div class="empty-state">Pas encore de séance dans l'historique.</div>`;
+    drawChart([]);
+    return;
+  }
+
+  const allFilteredThrows = relevant.flatMap(x => x.throws);
+  const globalStats = computeStats(allFilteredThrows);
+
+  globalEl.innerHTML = `
+    <div class="pct">${globalStats.pct}%</div>
+    <div class="sub">${globalStats.success}/${globalStats.total} lancers sur ${relevant.length} séance${relevant.length > 1 ? 's' : ''}</div>
+  `;
+
+  if (relevant.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Aucun lancer à cette distance pour l'instant.</div>`;
+    drawChart([]);
+    return;
+  }
+
+  listEl.innerHTML = `<div class="session-list">${
+    sessions.map(s => {
+      const stats = computeStats(s.throws);
+      return `
+        <div class="session-item" onclick="goDetail('${s.id}')">
+          <div>
+            <div class="date">${formatDate(s.date)}</div>
+            <div class="meta">${WEATHER_LABELS[s.weather] || ''} · ${stats.total} lancer${stats.total > 1 ? 's' : ''}</div>
+          </div>
+          <div class="pct-tag">${stats.pct}%</div>
+        </div>`;
+    }).join('')
+  }</div>`;
+
+  // Graphique : évolution du % par séance (ordre chronologique croissant), filtré
+  const chartPoints = relevant
+    .slice()
+    .sort((a, b) => new Date(a.session.date) - new Date(b.session.date))
+    .map(x => ({
+      date: x.session.date,
+      pct: computeStats(x.throws).pct
+    }));
+
+  drawChart(chartPoints);
+}
+
+function goDetail(sessionId) {
+  const sessions = loadSessions();
+  const session = sessions.find(s => s.id === sessionId);
+  if (!session) { goHistory(); return; }
+  renderDetail(session);
+  showScreen('screen-detail');
+}
+
+function renderDetail(session) {
+  const stats = computeStats(session.throws);
+  const byDist = computeStatsByDistance(session.throws);
+
+  const byDistHtml = Object.keys(byDist).sort((a, b) => a - b).map(d => {
+    const s = byDist[d];
+    return `<div class="recap-row"><span>${d}m</span><span>${s.success}/${s.total} (${s.pct}%)</span></div>`;
+  }).join('');
+
+  const throwsHtml = session.throws.map(t =>
+    `<span class="throw-chip ${t.success ? 'success' : 'fail'}">${t.distance}m ${t.success ? '✅' : '❌'}</span>`
+  ).join('');
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="recap-card">
+      <div class="sub" style="color:var(--grey);">${WEATHER_LABELS[session.weather]} · ${formatDate(session.date)}</div>
+      <div class="pct">${stats.pct}%</div>
+      <div class="sub" style="color:var(--grey);">${stats.success}/${stats.total} lancers réussis</div>
+    </div>
+    <div class="detail-group">
+      <h3>Par distance</h3>
+      <div class="recap-list">${byDistHtml || '<div class="recap-row">—</div>'}</div>
+    </div>
+    <div class="detail-group">
+      <h3>Tous les lancers</h3>
+      <div class="throw-chip-row">${throwsHtml}</div>
+    </div>
+  `;
+}
+
+// ---------- Graphique (canvas vanilla) ----------
+
+function drawChart(points) {
+  const canvas = document.getElementById('chart-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const cssWidth = canvas.parentElement.clientWidth - 20;
+  const cssHeight = 160;
+
+  canvas.width = cssWidth * dpr;
+  canvas.height = cssHeight * dpr;
+  canvas.style.width = cssWidth + 'px';
+  canvas.style.height = cssHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+  const padding = { top: 16, right: 12, bottom: 24, left: 34 };
+  const w = cssWidth - padding.left - padding.right;
+  const h = cssHeight - padding.top - padding.bottom;
+
+  // axes
+  ctx.strokeStyle = '#cfd8d2';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padding.left, padding.top);
+  ctx.lineTo(padding.left, padding.top + h);
+  ctx.lineTo(padding.left + w, padding.top + h);
+  ctx.stroke();
+
+  // graduations Y (0/50/100)
+  ctx.fillStyle = '#6b7a70';
+  ctx.font = '10px -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  [0, 50, 100].forEach(v => {
+    const y = padding.top + h - (v / 100) * h;
+    ctx.fillText(String(v), padding.left - 6, y);
+    ctx.strokeStyle = '#e8f0ea';
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(padding.left + w, y);
+    ctx.stroke();
+  });
+
+  if (points.length === 0) {
+    ctx.fillStyle = '#6b7a70';
+    ctx.textAlign = 'center';
+    ctx.fillText('Pas de données à afficher', cssWidth / 2, cssHeight / 2);
+    return;
+  }
+
+  const n = points.length;
+  const xFor = i => padding.left + (n === 1 ? w / 2 : (i / (n - 1)) * w);
+  const yFor = pct => padding.top + h - (pct / 100) * h;
+
+  // ligne
+  ctx.strokeStyle = '#2e7d32';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    const x = xFor(i);
+    const y = yFor(p.pct);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // points
+  ctx.fillStyle = '#1e5e2d';
+  points.forEach((p, i) => {
+    const x = xFor(i);
+    const y = yFor(p.pct);
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // labels X : premier et dernier point seulement (pour rester lisible)
+  ctx.fillStyle = '#6b7a70';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const shortDate = iso => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  ctx.fillText(shortDate(points[0].date), xFor(0), padding.top + h + 6);
+  if (n > 1) {
+    ctx.fillText(shortDate(points[n - 1].date), xFor(n - 1), padding.top + h + 6);
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (document.getElementById('screen-history').classList.contains('active')) {
+    renderHistoryContent();
+  }
+});
+
+// ---------- Service worker ----------
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.error('SW registration failed', err));
+  });
+}
+
+// ---------- Démarrage ----------
+
+goHome();
+</script>
+</body>
+</html>
