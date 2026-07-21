@@ -759,7 +759,15 @@ function renderDetail(session) {
       <h3>Tous les lancers</h3>
       <div class="throw-chip-row">${throwsHtml}</div>
     </div>
+    <button class="btn btn-danger" style="margin-top:8px;" onclick="deleteSession('${session.id}')">Supprimer cette séance</button>
   `;
+}
+
+function deleteSession(sessionId) {
+  if (!confirm('Supprimer définitivement cette séance ? Elle ne comptera plus dans les statistiques.')) return;
+  const sessions = loadSessions().filter(s => s.id !== sessionId);
+  saveSessions(sessions);
+  goHistory();
 }
 
 // ---------- Graphique (canvas vanilla) ----------
